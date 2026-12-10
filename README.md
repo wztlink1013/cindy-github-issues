@@ -15,6 +15,12 @@ A desktop Cindy workspace for issues across GitHub.com repositories. It uses the
 
 Your repository selection and default are stored in Cindy per GitHub user ID on this device. Run `gh auth switch --hostname github.com` to switch accounts and use **重新检测** to refresh immediately. GitHub enforces repository permissions and organization SSO. Archived repositories are read-only. Long comments can be read in full on GitHub.
 
+## EPUB reader
+
+Select **阅读** (Read) at the top of the workspace. Choose **Import EPUB** or drop a file onto the reader. Open the contents to jump to a chapter, or adjust the font size using the footer. The reader follows Cindy’s light and dark themes and resumes the last book and reading position. Press Esc to close the contents or return to Issues.
+
+Reading works without a GitHub login. Books and progress stay in the plugin’s local data on this device. Removing a book from the bookshelf deletes only the plugin’s copy. The reader supports reflowable, DRM-free EPUBs up to 50 MiB, with consistent typography, common image formats, and internal links.
+
 ## Local access
 
 Cindy runs the bundled Node worker on demand. The worker calls the installed `gh` executable, which authenticates its own GitHub API requests. The plugin does not retrieve or store tokens. The install prompt shows native Node execution access. Review the [source](node/github.cjs) for the commands and endpoints used.

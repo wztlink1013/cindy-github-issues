@@ -95,3 +95,34 @@ channel.onmessage = event => {
   }
   void pending.get(id).then(result => channel.postMessage({ type: 'result', id, result }));
 };
+
+// The page can only access files belonging to the EPUB reader in plugin-private storage.
+async function handleReaderStorage({ op, path, content }, fs) {
+  const validPath = typeof path === 'string' && /^(?:reader\/preferences[.]json|reader\/books\/[a-f0-9]{64}\/(?:book[.]json|part-[0-9]{1,2}[.]bin))$/.test(path);
+  if (op === 'list' && path === 'reader/books') return fs({ op, path });
+  if (!validPath || !['read', 'write', 'delete'].includes(op)) return { ok: false, errorCode: 'INVALID_REQUEST' };
+  const binary = path.endsWith('.bin');
+  if (op === 'write' && (typeof content !== 'string' || content.length > (binary ? 1_400_000 : 65_536))) {
+    return { ok: false, errorCode: 'INVALID_REQUEST' };
+  }
+  return fs({ op, path, ...(op === 'delete' ? {} : { encoding: binary ? 'base64' : 'utf8' }), ...(op === 'write' ? { content } : {}) });
+}
+
+const readerChannel = new BroadcastChannel('cindy-epub-reader/v1');
+const readerRequests = new Map();
+readerChannel.onmessage = ({ data }) => {
+  if (typeof data?.id !== 'string' || !/^[a-f0-9]{32}$/.test(data.id) || !data.request || typeof data.request !== 'object') return;
+  readerChannel.postMessage({ type: 'ack', id: data.id });
+  let pending = readerRequests.get(data.id);
+  if (!pending) {
+    if (readerRequests.size >= 1024) {
+      readerChannel.postMessage({ type: 'result', id: data.id, result: { ok: false, errorCode: 'BUSY' } });
+      return;
+    }
+    pending = handleReaderStorage(data.request, request => cindy.fs({ ...request, root: 'data' }))
+      .catch(() => ({ ok: false, errorCode: 'STORAGE_UNAVAILABLE' }));
+    readerRequests.set(data.id, pending);
+    void pending.finally(() => setTimeout(() => readerRequests.delete(data.id), 2500));
+  }
+  void pending.then(result => readerChannel.postMessage({ type: 'result', id: data.id, result }));
+};

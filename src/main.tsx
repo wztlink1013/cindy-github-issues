@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, ArrowDown, ChevronRight, CircleAlert, CircleCheck, CircleDot, GitFork, Inbox, LoaderCircle, MessageSquare, RefreshCw, Search, Tag, Terminal } from 'lucide-react'
+import { Activity, ArrowDown, BookOpen, ChevronRight, CircleAlert, CircleCheck, CircleDot, GitFork, Inbox, LoaderCircle, MessageSquare, RefreshCw, Search, Tag, Terminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -27,6 +27,7 @@ const numberFormat = new Intl.NumberFormat('zh-CN')
 const rowDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const connectionName = isBrowserPreview ? '本地开发预览' : 'GitHub CLI'
 const checkingConnection = '正在连接' + connectionName + '…'
+const Reader = lazy(() => import('@/reader/reader').then(module => ({ default: module.Reader })))
 
 type Selection = { repo: string; number: number; knownIssue?: FullIssue; focusHeading: boolean }
 
@@ -68,6 +69,12 @@ function QuotaBar({ quota, busy, canRefresh, onRefresh }: { quota: Quota | null;
 
 function App() {
   const theme = useCindyTheme()
+  const [reading, setReading] = useState(false)
+  const readerButton = useRef<HTMLButtonElement>(null)
+  const exitReader = useCallback(() => {
+    setReading(false)
+    requestAnimationFrame(() => readerButton.current?.focus())
+  }, [])
   const [account, setAccount] = useState<Account | null>(null)
   const [{ repositories, defaultRepository }, setRepositorySelection] = useState<RepositorySelection>({ repositories: [], defaultRepository: '' })
   const [quota, setQuota] = useState<Quota | null>(null)
@@ -220,13 +227,15 @@ function App() {
 
   return (
     <TooltipProvider>
+      <div hidden={reading}>
       <main className="workbench mx-auto flex h-dvh max-w-[1640px] flex-col gap-3 px-3 py-3 sm:px-6 sm:py-4">
-        <header className="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="me-auto flex min-w-0 items-center gap-2.5">
             <span className="workbench-account-icon grid size-8 shrink-0 place-items-center rounded-md border" aria-hidden="true"><Terminal className="size-4" /></span>
             {account ? <p className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground"><span className="truncate text-sm font-semibold text-foreground">@{account.login}</span><span className="shrink-0 border-s ps-2.5">{isBrowserPreview ? '开发预览 · 模拟数据' : '本机 GitHub CLI'}</span></p>
               : <p className="truncate text-xs text-muted-foreground">{checking ? checkingConnection : connectionName + '未连接'}</p>}
           </div>
+          <Button ref={readerButton} type="button" variant="ghost" size="sm" onClick={() => setReading(true)}><BookOpen />阅读</Button>
           <div className="workbench-toolbar flex flex-wrap items-center gap-1.5" data-connected={Boolean(account)}>
             <Button type="button" variant="ghost" size="sm" disabled={checking || writing} onClick={() => void detect()}>
               <RefreshCw className={checking ? 'animate-spin' : undefined} />重新检测
@@ -357,6 +366,8 @@ function App() {
           </div>
         )}
       </main>
+      </div>
+      {reading && <Suspense fallback={<div className="flex items-center gap-2 p-4" role="status"><LoaderCircle className="size-4 animate-spin" />正在打开阅读页…</div>}><Reader onExit={exitReader} /></Suspense>}
       <Toaster theme={theme} position="bottom-right" />
     </TooltipProvider>
   )

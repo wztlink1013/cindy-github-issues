@@ -4,8 +4,8 @@
   "id": "cindy-github-issues",
   "name": "GitHub Issues",
   "description": "Manage issues across your GitHub repositories using your local GitHub CLI session.",
-  "version": "0.3.2",
-  "releaseNotes": "Issue 详情页同时提供交给 Cindy 和复制分析草稿。交给 Cindy 会在确认后派发分析任务。复制分析草稿可将 Issue 链接和只读分析提示粘贴到任意对话，由用户编辑后手动发送。",
+  "version": "0.4.0",
+  "releaseNotes": "新增本机 EPUB 阅读页。可在 GitHub Issues 顶部打开书架，导入或拖入 EPUB，展开目录、切换章节、调整字号并自动续读。按 Esc 可收起目录或返回 Issues。书籍和进度仅保存在本机，阅读无需 GitHub 登录。",
   "entry": "main.js",
   "launch": "on-demand",
   "mainView": {
@@ -20,6 +20,7 @@
     "zh-CN": "README.zh-CN.md"
   },
   "confirm": true,
+  "fs": true,
   "agent": { "tasks": true },
   "node": {
     "entry": "node/worker.cjs",
