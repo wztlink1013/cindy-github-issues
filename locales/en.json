@@ -1,0 +1,5 @@
+{
+  "name": "Folio Desk",
+  "description": "A Cindy workspace for GitHub Issues and an offline EPUB bookshelf.",
+  "mainView": { "title": "Folio Desk" }
+}

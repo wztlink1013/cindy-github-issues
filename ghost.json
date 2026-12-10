@@ -2,22 +2,26 @@
   "schemaVersion": 3,
   "minCindyVersion": "0.1.148",
   "id": "cindy-github-issues",
-  "name": "GitHub Issues",
-  "description": "Manage issues across your GitHub repositories using your local GitHub CLI session.",
-  "version": "0.4.0",
-  "releaseNotes": "新增本机 EPUB 阅读页。可在 GitHub Issues 顶部打开书架，导入或拖入 EPUB，展开目录、切换章节、调整字号并自动续读。按 Esc 可收起目录或返回 Issues。书籍和进度仅保存在本机，阅读无需 GitHub 登录。",
+  "name": "Folio Desk",
+  "description": "A Cindy workspace for GitHub Issues and an offline EPUB bookshelf.",
+  "version": "0.5.1",
+  "releaseNotes": "插件更名为「页间 · Folio Desk」，在概览、Issues 和离线 EPUB 书架之间切换，并从上次位置续读。界面采用石墨灰、蓝灰和半透明面板，适配 Cindy 的深浅主题与壁纸。左侧栏支持收起、展开、拖拽调宽和双击恢复默认，并记住布局。Issues 列表和详情随可用宽度调整。GitHub 仓库已改名为 cindy-folio-desk。已有本地安装可下载新版安装包，导入并更新原实例，之后从新地址检查更新。",
   "entry": "main.js",
   "launch": "on-demand",
   "mainView": {
-    "title": "GitHub Issues",
-    "icon": "code",
+    "title": "Folio Desk",
+    "icon": "folder",
     "html": "dist/index.html"
   },
   "settingsHtml": "dist/settings.html",
-  "githubRelease": "wztlink1013/cindy-github-issues",
+  "githubRelease": "wztlink1013/cindy-folio-desk",
   "readme": {
     "en": "README.md",
     "zh-CN": "README.zh-CN.md"
+  },
+  "locales": {
+    "en": "locales/en.json",
+    "zh-CN": "locales/zh-CN.json"
   },
   "confirm": true,
   "fs": true,

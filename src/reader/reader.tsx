@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, List, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, List, LoaderCircle, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { isBrowserPreview } from '@/github'
+import type { Bookshelf } from './bookshelf'
 import { BookError, maxBookSize, openEpub, type Epub, type Location } from './epub'
-import { bookId, deleteBook, flushPreferences, getPreference, listBooks, loadPreferences, readBook, setPreference, storeBook, type LocalBook, type Position } from './library'
+import { bookId, deleteBook, flushPreferences, getPreference, readBook, setPreference, storeBook, type LocalBook, type Position } from './library'
 import './reader.css'
 
 const copy = {
-  title: ['阅读', 'Read'], back: ['返回 Issues', 'Back to Issues'], shelf: ['书架', 'Bookshelf'],
-  import: ['导入 EPUB', 'Import EPUB'], drop: ['把 EPUB 拖到这里，或点击「导入 EPUB」。', 'Drop an EPUB here, or select Import EPUB.'],
-  private: ['书籍和进度保存在这台电脑。', 'Books and progress stay on this device.'],
+  title: ['阅读', 'Reading'], back: ['返回书架', 'Back to bookshelf'], shelf: ['书架', 'Bookshelf'],
+  import: ['导入 EPUB', 'Import EPUB'], drop: ['把 EPUB 拖到这里', 'Drop an EPUB here'],
+  private: ['书籍和进度保存在这台电脑，可离线阅读。', 'Books and progress stay on this device and are available offline.'],
+  limits: ['支持 50 MiB 以内、无 DRM 的可重排 EPUB。', 'Supports reflowable, DRM-free EPUBs up to 50 MiB.'],
+  last: ['上次阅读', 'Last read'], collection: ['全部书籍', 'All books'], open: ['打开', 'Open'],
   empty: ['书架还是空的', 'Your bookshelf is empty'], loading: ['正在打开…', 'Opening…'],
   importing: ['正在导入…', 'Importing…'], contents: ['目录', 'Contents'], prev: ['上一章', 'Previous chapter'],
   next: ['下一章', 'Next chapter'], smaller: ['缩小字号', 'Decrease font size'], larger: ['放大字号', 'Increase font size'],
-  remove: ['从书架移除', 'Remove from bookshelf'], cancel: ['取消', 'Cancel'], resume: ['继续阅读', 'Resume'],
+  remove: ['从书架移除', 'Remove from bookshelf'], cancel: ['取消', 'Cancel'], resume: ['继续阅读', 'Continue reading'],
+  removing: ['正在移除…', 'Removing…'], removeCopy: ['会移除书架里的副本和阅读进度，原文件会保留。', 'This removes the bookshelf copy and its reading progress. The original file stays in place.'],
+  font: ['字号', 'Font size'],
   format: ['请选择 .epub 格式的文件。', 'Select a file in .epub format.'],
   size: ['文件超过 50 MiB，或书内单项内容过大。', 'The file exceeds 50 MiB, or an item in the book is too large.'],
   protected: ['这本 EPUB 有加密保护，无法阅读。', 'This EPUB is encrypted and cannot be read.'],
@@ -29,13 +35,14 @@ function readFont() { return Math.min(30, Math.max(14, Number(getPreference('fon
 type Page = Location & { fraction: number; resume?: boolean }
 type OpenBook = { book: LocalBook; epub: Epub }
 
-export function Reader({ onExit }: { onExit: () => void }) {
-  const [english, setEnglish] = useState(false)
-  const [books, setBooks] = useState<LocalBook[]>([])
+export function Reader({ visible, english, bookshelf, request, onRequestHandled }: {
+  visible: boolean; english: boolean; bookshelf: Bookshelf; request: LocalBook | 'shelf' | null; onRequestHandled: (request: null) => void
+}) {
+  const { books, setBooks, loading, libraryError, progressError, recentBook, setRecentId } = bookshelf
   const [active, setActive] = useState<OpenBook | null>(null)
   const [page, setPage] = useState<Page | null>(null)
   const [ready, setReady] = useState<Page | null>(null)
-  const [busy, setBusy] = useState<'loading' | 'importing' | null>('loading')
+  const [busy, setBusy] = useState<'loading' | 'importing' | 'removing' | null>(null)
   const [failure, setFailure] = useState<keyof typeof copy | ''>('')
   const [unsaved, setUnsaved] = useState(false)
   const [progressUnavailable, setProgressUnavailable] = useState(false)
@@ -44,11 +51,14 @@ export function Reader({ onExit }: { onExit: () => void }) {
   const [dragging, setDragging] = useState(false)
   const [font, setFont] = useState(readFont)
   const input = useRef<HTMLInputElement>(null)
-  const back = useRef<HTMLButtonElement>(null)
+  const shelfHeading = useRef<HTMLHeadingElement>(null)
+  const readingHeading = useRef<HTMLHeadingElement>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
   const article = useRef<HTMLElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const revision = useRef(0)
-  const operationBusy = useRef(true)
+  const renderedPage = useRef<Page | null>(null)
+  const operationBusy = useRef(false)
   const saveTimer = useRef<number | undefined>(undefined)
   const dragDepth = useRef(0)
   const t = (key: keyof typeof copy) => copy[key][english ? 1 : 0]
@@ -62,55 +72,24 @@ export function Reader({ onExit }: { onExit: () => void }) {
     }, 450)
   }
 
-  function show(book: LocalBook, epub: Epub) {
+  function show(book: LocalBook, epub: Epub, persisted = true) {
     const saved = getPreference<Position | null>('position:' + book.id, null)
     const initial: Page = saved && epub.chapters.some(chapter => chapter.path === saved.path)
       ? { path: saved.path, fraction: Math.max(0, Math.min(1, Number(saved.fraction) || 0)), fragment: saved.fragment || '', resume: true }
       : { path: epub.readingOrder[0], fraction: 0, fragment: '' }
-    queuePreference('last-book', book.id)
+    if (persisted) {
+      queuePreference('last-book', book.id)
+      setRecentId(book.id)
+    }
     setContents(false)
     setPage(initial)
     setActive({ book, epub })
+    setUnsaved(!persisted)
   }
 
+  useEffect(() => { if (!loading) setFont(readFont()) }, [loading])
   useEffect(() => {
-    back.current?.focus()
-    const marker = ++revision.current
     let mounted = true
-    if (!isBrowserPreview) {
-      void fetch('/app-context').then(response => response.json()).then(({ context }) => {
-        if (mounted) setEnglish(!String(context?.uiLocale ?? context?.locale ?? 'en').startsWith('zh'))
-      }).catch(() => { if (mounted) setEnglish(true) })
-    }
-    async function load() {
-      try {
-        const [booksResult, prefsResult] = await Promise.allSettled([listBooks(), loadPreferences()])
-        if (marker !== revision.current) return
-        if (prefsResult.status === 'rejected') setProgressUnavailable(true)
-        else setFont(readFont())
-        if (booksResult.status === 'rejected') throw booksResult.reason
-        const stored = booksResult.value
-        setBooks(stored)
-        const lastBook = stored.find(book => book.id === getPreference('last-book', ''))
-        if (lastBook) {
-          try {
-            const epub = await openEpub(await readBook(lastBook), lastBook.name)
-            if (marker === revision.current) show(lastBook, epub)
-            else await epub.close()
-          } catch (error) {
-            if (marker === revision.current) setFailure(error instanceof BookError ? error.code : 'invalid')
-          }
-        }
-      } catch {
-        if (marker === revision.current) setFailure('library')
-      } finally {
-        if (marker === revision.current) {
-          operationBusy.current = false
-          setBusy(null)
-        }
-      }
-    }
-    void load()
     function flush() {
       clearTimeout(saveTimer.current)
       saveTimer.current = undefined
@@ -127,13 +106,17 @@ export function Reader({ onExit }: { onExit: () => void }) {
   }, [])
 
   useEffect(() => () => { if (active) void active.epub.close().catch(() => {}) }, [active])
+  useEffect(() => {
+    if (visible) (active ? readingHeading : shelfHeading).current?.focus({ preventScroll: true })
+  }, [visible, active])
 
   useEffect(() => {
-    if (!active || !page) return
+    if (!visible || !active || !page || renderedPage.current === page) return
     const body = article.current
     const viewport = scroll.current
     if (!body || !viewport) return
     let current = true
+    renderedPage.current = null
     body.replaceChildren()
     setReady(null)
     void active.epub.render(page.path).then(fragment => {
@@ -144,31 +127,49 @@ export function Reader({ onExit }: { onExit: () => void }) {
       viewport.scrollTop = target
         ? viewport.scrollTop + target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 24
         : height * page.fraction
+      renderedPage.current = page
       setReady(page)
       const fraction = height > 0 ? viewport.scrollTop / height : 0
-      queuePreference('position:' + active.book.id, { path: page.path, fragment: page.fragment, fraction })
+      if (!unsaved) queuePreference('position:' + active.book.id, { path: page.path, fragment: page.fragment, fraction })
     }).catch(error => { if (current) setFailure(error instanceof BookError ? error.code : 'invalid') })
     return () => { current = false }
-  }, [active, page])
+  }, [active, page, visible, unsaved])
+
+  function closeBook() {
+    setActive(null)
+    setPage(null)
+    setContents(false)
+    setUnsaved(false)
+    setFailure('')
+  }
 
   useEffect(() => {
+    if (!visible || !request || loading || busy) return
+    onRequestHandled(null)
+    if (request === 'shelf') {
+      if (active) closeBook()
+    } else if (request.id !== active?.book.id) {
+      void open(request)
+    }
+  }, [visible, request, loading, busy])
+
+  useEffect(() => {
+    if (!visible || !active) return
     function escape(event: KeyboardEvent) {
       if (event.defaultPrevented || event.key !== 'Escape') return
       event.preventDefault()
-      if (removing) setRemoving('')
-      else if (contents) setContents(false)
-      else onExit()
+      if (contents) setContents(false)
+      else if (!busy) closeBook()
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [contents, onExit, removing])
+  }, [visible, active, contents, busy])
 
   async function open(book: LocalBook) {
-    if (operationBusy.current) return
+    if (loading || operationBusy.current) return
     operationBusy.current = true
     const marker = revision.current
     setFailure('')
-    setUnsaved(false)
     setBusy('loading')
     try {
       const epub = await openEpub(await readBook(book), book.name)
@@ -182,12 +183,11 @@ export function Reader({ onExit }: { onExit: () => void }) {
   }
 
   async function importBook(file: File | undefined) {
-    if (!file || operationBusy.current) return
+    if (!file || loading || operationBusy.current) return
     operationBusy.current = true
     const marker = revision.current
     setBusy('importing')
     setFailure('')
-    setUnsaved(false)
     let reader: Epub | undefined
     try {
       if (file.size > maxBookSize) throw new BookError('size')
@@ -199,8 +199,7 @@ export function Reader({ onExit }: { onExit: () => void }) {
       try { await storeBook(book) } catch { persisted = false }
       if (marker !== revision.current) return
       if (persisted) setBooks(previous => [...previous.filter(entry => entry.id !== book.id), book])
-      else setUnsaved(true)
-      show(book, reader)
+      show(book, reader, persisted)
       reader = undefined
     } catch (error) {
       if (marker === revision.current) setFailure(error instanceof BookError ? error.code : 'invalid')
@@ -213,13 +212,15 @@ export function Reader({ onExit }: { onExit: () => void }) {
   async function remove(id: string) {
     if (operationBusy.current) return
     operationBusy.current = true
+    setBusy('removing')
     try {
       await deleteBook(id)
       queuePreference('position:' + id, null)
       if (getPreference('last-book', '') === id) queuePreference('last-book', null)
+      if (recentBook?.id === id) setRecentId('')
       setBooks(previous => previous.filter(book => book.id !== id))
     } catch { setFailure('storage') }
-    finally { setRemoving(''); operationBusy.current = false }
+    finally { setRemoving(''); setBusy(null); operationBusy.current = false }
   }
 
   function navigate(target: Location) {
@@ -231,7 +232,7 @@ export function Reader({ onExit }: { onExit: () => void }) {
 
   function savePosition() {
     const viewport = scroll.current
-    if (!active || !page || page !== ready || !viewport) return
+    if (!visible || unsaved || !active || !page || page !== ready || !viewport?.clientHeight) return
     const height = viewport.scrollHeight - viewport.clientHeight
     const fraction = height > 0 ? viewport.scrollTop / height : 0
     queuePreference('position:' + active.book.id, { path: page.path, fragment: page.fragment, fraction })
@@ -266,7 +267,7 @@ export function Reader({ onExit }: { onExit: () => void }) {
   function resizeFont(by: number) {
     const viewport = scroll.current
     const fraction = viewport && viewport.scrollHeight > viewport.clientHeight ? viewport.scrollTop / (viewport.scrollHeight - viewport.clientHeight) : 0
-    const next = font + by
+    const next = Math.min(30, Math.max(14, font + by))
     setFont(next)
     queuePreference('font', next)
     requestAnimationFrame(() => {
@@ -274,54 +275,97 @@ export function Reader({ onExit }: { onExit: () => void }) {
     })
   }
 
-  return <main className="reader" lang={english ? 'en' : 'zh-CN'} aria-label={t('title')} data-dragging={dragging}
+  const sortedBooks = [...books].sort((left, right) => right.added - left.added)
+  const currentOperation = loading ? 'loading' : busy
+  const bookBeingRemoved = books.find(book => book.id === removing)
+  const selectFile = () => input.current?.click()
+
+  return <section className="reader" aria-label={active ? t('title') : t('shelf')} hidden={!visible} data-dragging={dragging}
     onDragEnter={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); dragDepth.current++; setDragging(true) } }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }}
     onDragLeave={() => { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) }}
     onDrop={dropFile}>
-    <header className="reader-toolbar">
-      <Button ref={back} variant="ghost" size="sm" onClick={onExit} title={t('back') + ' · Esc'} aria-label={t('back')}><ArrowLeft /><span>Issues</span></Button>
-      <div className="reader-toolbar-title" title={active?.book.title}>{active?.book.title ?? t('shelf')}</div>
-      <div className="reader-toolbar-actions">
-        {active && <>
-          <Button variant="ghost" size="icon-sm" onClick={() => { setActive(null); setPage(null); setContents(false); setUnsaved(false); setFailure('') }} aria-label={t('shelf')} title={t('shelf')}><BookOpen /></Button>
-          <Button variant={contents ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setContents(value => !value)} aria-expanded={contents} aria-controls={contents ? 'reader-contents' : undefined} aria-label={t('contents')} title={t('contents')}><List /></Button>
-        </>}
-        <Button variant={active ? 'ghost' : 'outline'} size={active ? 'icon-sm' : 'sm'} disabled={Boolean(busy)} onClick={() => input.current?.click()} aria-label={t('import')} title={t('import')}><Plus />{!active && <span>{t('import')}</span>}</Button>
-        <input ref={input} type="file" accept=".epub,application/epub+zip" hidden onChange={event => { void importBook(event.target.files?.[0]); event.target.value = '' }} />
+    <input ref={input} type="file" accept=".epub,application/epub+zip" hidden onChange={event => { void importBook(event.target.files?.[0]); event.target.value = '' }} />
+    {active ? <header className="reader-toolbar">
+      <Button type="button" variant="ghost" onClick={closeBook} disabled={Boolean(busy)} title={t('back') + ' · Esc'} aria-label={t('back')}>
+        <ArrowLeft /><span>{t('shelf')}</span>
+      </Button>
+      <div className="reader-toolbar-book">
+        <h1 ref={readingHeading} tabIndex={-1} title={active.book.title}>{active.book.title}</h1>
+        {active.book.author && <p title={active.book.author}>{active.book.author}</p>}
       </div>
-    </header>
+      <Button type="button" variant={contents ? 'secondary' : 'outline'} size="sm" className="reader-contents-toggle"
+        onClick={() => setContents(value => !value)} aria-expanded={contents} aria-controls={contents ? 'reader-contents' : undefined} aria-label={t('contents')}>
+        <List /><span>{t('contents')}</span>
+      </Button>
+    </header> : <header className="desk-page-header reader-shelf-header">
+      <div className="min-w-0">
+        <h1 id="shelf-heading" className="desk-title" ref={shelfHeading} tabIndex={-1}>{t('shelf')}</h1>
+        <p>{t('private')}</p>
+      </div>
+      {(books.length > 0 || libraryError) && <Button type="button" onClick={selectFile} disabled={Boolean(currentOperation)}><Plus />{t('import')}</Button>}
+    </header>}
+    {libraryError && !active && <div className="reader-note" role="alert">{t('library')}</div>}
     {failure && <div className="reader-note" role="alert">{t(failure)}</div>}
     {unsaved && <div className="reader-note" role="alert">{t('storage')} {t('session')}</div>}
-    {progressUnavailable && <div className="reader-note" role="alert">{t('progress')}</div>}
-    {busy && <div className="reader-note reader-busy" role="status"><LoaderCircle className="size-4 animate-spin" />{t(busy)}</div>}
-    {!active && <div className="reader-shelf">
-      {books.length ? <>
-        <h1>{t('shelf')}</h1>
+    {(progressUnavailable || progressError) && <div className="reader-note" role="alert">{t('progress')}</div>}
+    {currentOperation && <div className="reader-note" role="status"><LoaderCircle className="size-4 animate-spin" />{t(currentOperation)}</div>}
+    {!active && <div className="reader-shelf workbench-scroll">
+      {recentBook && <section className="reader-feature" aria-labelledby="recent-book-heading">
+        <span className="reader-feature-mark" aria-hidden="true"><BookOpen /></span>
+        <div className="reader-feature-meta">
+          <p>{t('last')}</p>
+          <h2 id="recent-book-heading" title={recentBook.title}>{recentBook.title}</h2>
+          {recentBook.author && <p>{recentBook.author}</p>}
+        </div>
+        <Button type="button" onClick={() => void open(recentBook)} disabled={Boolean(busy)}>{t('resume')}<ArrowRight /></Button>
+      </section>}
+      {sortedBooks.length > 0 && <section className="reader-collection" aria-labelledby="reader-collection-heading">
+        <h2 id="reader-collection-heading">{t('collection')} <span>{sortedBooks.length}</span></h2>
         <ul className="reader-books">
-          {[...books].sort((left, right) => right.added - left.added).map(book => <li key={book.id}>
-            <button className="reader-book" disabled={Boolean(busy)} onClick={() => void open(book)}>
-              <BookOpen aria-hidden="true" className="size-5 shrink-0" />
-              <span><strong>{book.title}</strong>{book.author && <small>{book.author}</small>}</span>
-              <small className="reader-resume">{t('resume')} <ChevronRight className="size-3.5" /></small>
-            </button>
-            {removing === book.id ? <div className="reader-remove"><Button size="sm" variant="ghost" onClick={() => setRemoving('')}>{t('cancel')}</Button><Button size="sm" variant="destructive" onClick={() => void remove(book.id)}>{t('remove')}</Button></div> :
-              <Button variant="ghost" size="icon-sm" disabled={Boolean(busy)} aria-label={t('remove') + ' · ' + book.title} title={t('remove')} onClick={() => setRemoving(book.id)}><Trash2 /></Button>}
+          {sortedBooks.map(book => <li key={book.id}>
+            <div className="reader-book" title={book.title}>
+              <BookOpen aria-hidden="true" />
+              <strong>{book.title}</strong>
+              {book.author && <small>{book.author}</small>}
+            </div>
+            <div className="reader-book-actions">
+              <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void open(book)} aria-label={t('open') + ' · ' + book.title}>{t('open')}<ChevronRight /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" disabled={Boolean(busy)} aria-label={t('remove') + ' · ' + book.title}
+                title={t('remove')} onClick={event => { removeButton.current = event.currentTarget; setRemoving(book.id) }}><Trash2 /></Button>
+            </div>
           </li>)}
         </ul>
-        <p className="reader-private">{t('private')}</p>
-      </> : !busy && <section className="reader-empty" aria-labelledby="reader-empty-title">
-        <BookOpen aria-hidden="true" className="size-7" />
-        <h1 id="reader-empty-title">{t('empty')}</h1>
+      </section>}
+      {!sortedBooks.length && !currentOperation && !libraryError && <section className="reader-empty" aria-labelledby="reader-empty-title">
+        <span className="reader-empty-icon" aria-hidden="true"><Upload /></span>
+        <h2 id="reader-empty-title">{t('empty')}</h2>
         <p>{t('drop')}</p>
-        <p className="reader-private">{t('private')}</p>
+        <Button type="button" onClick={selectFile}><Plus />{t('import')}</Button>
+        <small>{t('limits')}</small>
       </section>}
     </div>}
+    <Dialog open={Boolean(bookBeingRemoved) && visible} onOpenChange={open => { if (!open && busy !== 'removing') setRemoving('') }}>
+      <DialogContent showCloseButton={false} onCloseAutoFocus={event => {
+        event.preventDefault()
+        const target = removeButton.current?.isConnected ? removeButton.current : shelfHeading.current
+        target?.focus()
+      }}>
+        <DialogHeader>
+          <DialogTitle>{t('remove')}</DialogTitle>
+          <DialogDescription>{bookBeingRemoved?.title} · {t('removeCopy')}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={busy === 'removing'} onClick={() => setRemoving('')}>{t('cancel')}</Button>
+          <Button type="button" variant="destructive" disabled={Boolean(busy)} onClick={() => void remove(removing)}>{t(busy === 'removing' ? 'removing' : 'remove')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     {active && page && <>
       <section className="reader-stage" data-contents={contents}>
         {contents && <nav className="reader-contents workbench-scroll" aria-label={t('contents')} id="reader-contents">
           <h2>{t('contents')}</h2>
-          {entries?.map((entry, index) => <button key={index} type="button" style={{ paddingInlineStart: 12 + entry.depth * 12 }}
+          {entries?.map((entry, index) => <button key={index} type="button" style={{ paddingInlineStart: 12 + Math.min(entry.depth, 6) * 12 }}
             aria-current={entry === currentEntry ? 'location' : undefined}
             onClick={() => navigate(entry)}>{entry.label}</button>)}
         </nav>}
@@ -335,14 +379,17 @@ export function Reader({ onExit }: { onExit: () => void }) {
         </div>
       </section>
       <footer className="reader-footer">
-        <Button variant="ghost" size="icon-sm" aria-label={t('prev')} title={t('prev')} disabled={current <= 0} onClick={() => move(-1)}><ChevronLeft /></Button>
-        <div className="reader-location" title={label || undefined}>{label && <span>{label}</span>}{current >= 0 && <small>{current + 1} / {order.length}</small>}</div>
-        <Button variant="ghost" size="icon-sm" aria-label={t('next')} title={t('next')} disabled={current >= order.length - 1} onClick={() => move(1)}><ChevronRight /></Button>
-        <div className="reader-font">
+        <div className="reader-pagination">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('prev')} title={t('prev')} disabled={current <= 0} onClick={() => move(-1)}><ChevronLeft /></Button>
+          <div className="reader-location" title={label || undefined}>{label && <span>{label}</span>}{current >= 0 && <small>{current + 1} / {order.length}</small>}</div>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('next')} title={t('next')} disabled={current >= order.length - 1} onClick={() => move(1)}><ChevronRight /></Button>
+        </div>
+        <div className="reader-font" role="group" aria-label={t('font')}>
           <Button variant="ghost" size="icon-sm" aria-label={t('smaller')} title={t('smaller')} disabled={font <= 14} onClick={() => resizeFont(-1)}>A−</Button>
+          <span className="reader-font-value" aria-label={t('font') + ' ' + font}>{font}</span>
           <Button variant="ghost" size="icon-sm" aria-label={t('larger')} title={t('larger')} disabled={font >= 30} onClick={() => resizeFont(1)}>A+</Button>
         </div>
       </footer>
     </>}
-  </main>
+  </section>
 }

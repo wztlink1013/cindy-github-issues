@@ -1,0 +1,5 @@
+{
+  "name": "页间",
+  "description": "在 Cindy 里跟进 GitHub Issues，并离线阅读本机 EPUB。",
+  "mainView": { "title": "页间" }
+}

@@ -5,61 +5,40 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Adapted from shadcn/studio's neutral theme. See NOTICE. */
+/* Shared shadcn/studio tokens. See NOTICE. */
 :root {
-  --radius: 0.625rem;
-  --background: var(--panel-bg, oklch(0.98 0 0));
-  --foreground: var(--text-primary, oklch(0.145 0 0));
-  --card: var(--surface, oklch(1 0 0));
+  color-scheme: light dark;
+  --radius: 0.55rem;
+  --background: light-dark(#f3f4f6, #18191d);
+  --foreground: light-dark(#222632, #f2f3f7);
+  --card: light-dark(#fbfcfe, #23252d);
   --popover: var(--card);
-  --primary: oklch(0.39 0.082 188);
-  --primary-foreground: oklch(0.98 0.01 186);
-  --secondary: oklch(0.96 0.004 200);
+  --primary: light-dark(#354d77, #d0dcf4);
+  --primary-foreground: light-dark(#ffffff, #202a3d);
+  --secondary: light-dark(#edf0f5, #313540);
   --muted: var(--secondary);
-  --muted-foreground: var(--text-secondary, oklch(0.46 0 0));
-  --accent: oklch(0.95 0.022 186);
-  --destructive: oklch(0.51 0.20 27);
-  --border: var(--border-default, oklch(0.922 0 0));
+  --muted-foreground: light-dark(#4b5567, #c2c9d6);
+  --accent: light-dark(#e6ecf7, #363f53);
+  --destructive: light-dark(#a22835, #ffb4bf);
+  --destructive-foreground: light-dark(#ffffff, #38131d);
+  --border: light-dark(#cfd5df, #4c5362);
   --input: var(--border);
-  --ring: oklch(0.57 0.10 188);
-  --open-status: oklch(0.41 0.10 160);
-  --closed-status: oklch(0.45 0.11 303);
-  --warning: oklch(0.47 0.10 67);
-  --panel-header: color-mix(in oklab, var(--card) 74%, var(--background));
-  --panel-outline: color-mix(in oklab, var(--foreground) 12%, var(--card));
-  --row-surface: color-mix(in oklab, var(--card) 88%, var(--background));
-  --row-active: color-mix(in oklab, var(--primary) 8%, var(--card));
-  --row-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-  --cindy-action-bg: #e6ecff;
-  --cindy-action-hover: #d9e3ff;
-  --cindy-action-border: #b8c9f5;
-  --cindy-action-text: #23408e;
-}
-
-:root.dark {
-  --background: var(--panel-bg, oklch(0.145 0 0));
-  --foreground: var(--text-primary, oklch(0.985 0 0));
-  --card: var(--surface, oklch(0.20 0 0));
-  --primary: oklch(0.79 0.105 184);
-  --primary-foreground: oklch(0.20 0.035 188);
-  --secondary: oklch(0.269 0 0);
-  --muted-foreground: var(--text-secondary, oklch(0.73 0 0));
-  --accent: oklch(0.29 0.042 191);
-  --destructive: oklch(0.74 0.16 22);
-  --border: var(--border-default, oklch(1 0 0 / 12%));
-  --input: var(--border);
-  --ring: oklch(0.70 0.095 186);
-  --open-status: oklch(0.80 0.11 161);
-  --closed-status: oklch(0.80 0.11 305);
-  --warning: oklch(0.83 0.12 77);
-  --panel-header: color-mix(in oklab, var(--foreground) 3%, var(--card));
-  --row-surface: color-mix(in oklab, var(--foreground) 3%, var(--card));
-  --row-active: color-mix(in oklab, var(--primary) 12%, var(--card));
-  --row-shadow: 0 1px 2px rgb(0 0 0 / 23%);
-  --cindy-action-bg: #29395e;
-  --cindy-action-hover: #334674;
-  --cindy-action-border: #4b5e8f;
-  --cindy-action-text: #e1eaff;
+  --ring: light-dark(#476498, #a9bce7);
+  --open-status: light-dark(#34558d, #b3c8f4);
+  --closed-status: light-dark(#6a5283, #d5bdf1);
+  --warning: light-dark(#765219, #f2ca82);
+  --panel-header: color-mix(in srgb, var(--secondary) 65%, transparent);
+  --panel-outline: color-mix(in srgb, var(--border) 72%, transparent);
+  --row-active: color-mix(in srgb, var(--primary) 13%, transparent);
+  --row-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+  --desk-rail: light-dark(rgb(244 246 251 / 80%), rgb(28 30 37 / 76%));
+  --desk-panel: light-dark(rgb(251 252 255 / 85%), rgb(30 32 40 / 81%));
+  --desk-inset: light-dark(rgb(247 249 253 / 60%), rgb(37 40 49 / 59%));
+  --desk-paper: light-dark(#f2f1f3, #2c2b31);
+  --desk-paper-ink: light-dark(#494452, #e1dce8);
+  --desk-brand: light-dark(#3e4b65, #3d4962);
+  --desk-brand-ink: #f7f9ff;
+  --desk-display: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
 }
 
 @theme inline {
@@ -79,6 +58,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -95,10 +75,7 @@
   button:not(:disabled):not([aria-disabled='true']) { cursor: pointer; }
 }
 
-.workbench-account-icon { color: var(--muted-foreground); background: var(--panel-header); }
-.workbench-quota { background: var(--panel-header); border-color: var(--panel-outline); }
-
-.workbench-panel { border-color: var(--panel-outline); box-shadow: var(--row-shadow); }
+.workbench-panel { background-color: var(--desk-panel); border-color: var(--panel-outline); box-shadow: var(--row-shadow); }
 .workbench-panel-header { background: var(--panel-header); padding-block-end: 0.875rem; }
 .workbench-list-footer { padding-block: 0.625rem; background: var(--panel-header); }
 .workbench-scroll { scrollbar-width: thin; scrollbar-color: var(--panel-outline) transparent; }
@@ -109,18 +86,6 @@
 .workbench-repository { grid-column: 1 / -1; }
 .workbench-filters [data-slot='select-value'] { min-width: 0; overflow: hidden; }
 .workbench-label-menu { min-width: min(13rem, calc(100vw - 2rem)); max-width: min(20rem, calc(100vw - 2rem)); }
-
-@media (max-width: 480px) {
-  .workbench-toolbar[data-connected='true'] { width: 100%; flex-wrap: nowrap; }
-  .workbench-toolbar[data-connected='true'] > button {
-    flex: 1 1 auto;
-    height: 2rem;
-    padding-inline: 0.5rem;
-    gap: 0.375rem;
-    font-size: 0.75rem;
-  }
-  .workbench-toolbar[data-connected='true'] > button svg { width: 0.875rem; height: 0.875rem; }
-}
 
 @container (min-width: 445px) {
   .workbench-filters { grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.42fr) minmax(7rem, 0.62fr); }
@@ -134,34 +99,32 @@
 .workspace-detail, .workspace[data-detail-open='true'] .workspace-list { display: none; }
 .workspace[data-detail-open='true'] .workspace-detail { display: flex; }
 
-@media (min-width: 880px) {
-  .workspace { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); }
-  .workspace-detail { display: flex; }
+@container desk-content (min-width: 53rem) {
+  .workspace:is([data-has-issues='true'], [data-detail-open='true']) { grid-template-columns: minmax(16.5rem, 0.78fr) minmax(0, 1.22fr); }
+  .workspace[data-has-issues='true'] .workspace-detail { display: flex; }
   .workspace[data-detail-open='true'] .workspace-list { display: flex; }
   .workspace-back { display: none; }
 }
 
 .issue-row {
-  border: 1px solid var(--panel-outline);
-  border-radius: 0.5rem;
-  background: var(--row-surface);
-  box-shadow: var(--row-shadow);
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  border-radius: 0;
+  transition: background-color 140ms ease;
 }
+.issue-list > li + li { border-top: 1px solid var(--panel-outline); }
+.workbench-list-body { padding: 0; }
+.workbench-list-body > [role='alert'] { margin: 0.75rem; }
 .issue-row:hover:not([aria-disabled='true']) {
-  background: color-mix(in oklab, var(--primary) 5%, var(--row-surface));
-  border-color: color-mix(in oklab, var(--primary) 36%, var(--panel-outline));
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 .issue-row[aria-current='true'] {
-  border-color: color-mix(in oklab, var(--primary) 48%, var(--panel-outline));
   background: var(--row-active);
-  box-shadow: inset 2px 0 var(--primary), var(--row-shadow);
+  box-shadow: inset 3px 0 var(--primary);
 }
-.issue-row[aria-current='true']:hover { background: color-mix(in oklab, var(--primary) 4%, var(--row-active)); }
-.issue-row:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.issue-row[aria-current='true']:hover { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+.issue-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .issue-row-chevron { opacity: 0.48; transition: transform 140ms ease, opacity 140ms ease; }
 .issue-row:is(:hover, :focus-visible, [aria-current='true']) .issue-row-chevron { opacity: 1; transform: translateX(2px); }
-.issue-row-state { color: var(--issue-state-color); background: color-mix(in oklab, var(--issue-state-color) 13%, var(--row-surface)); }
+.issue-row-state { color: var(--issue-state-color); background: color-mix(in srgb, var(--issue-state-color) 13%, transparent); }
 .issue-row[data-state='open'] { --issue-state-color: var(--open-status); }
 .issue-row[data-state='closed'] { --issue-state-color: var(--closed-status); }
 
@@ -183,11 +146,11 @@ button.issue-label:hover { background: color-mix(in oklab, var(--issue-label-col
 .issue-assignee { color: var(--muted-foreground); background: var(--panel-header); }
 
 .cindy-action {
-  border: 1px solid var(--cindy-action-border);
-  background: var(--cindy-action-bg);
-  color: var(--cindy-action-text);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+  background: var(--accent);
+  color: var(--primary);
 }
-.cindy-action:hover { background: var(--cindy-action-hover); }
+.cindy-action:hover { background: color-mix(in srgb, var(--primary) 9%, var(--accent)); }
 .cindy-action[data-sent='true'] {
   opacity: 1;
   color: var(--open-status);
@@ -195,11 +158,10 @@ button.issue-label:hover { background: color-mix(in oklab, var(--issue-label-col
   background: var(--panel-header);
 }
 
-.issue-description { background: var(--row-surface); border-color: var(--panel-outline); }
+.issue-description { background: var(--desk-inset); border-color: var(--panel-outline); }
 .issue-description .issue-markdown { line-height: 1.8; }
-.issue-metadata-card { background: var(--row-surface); border-color: var(--panel-outline); }
+.issue-metadata-card, .issue-comment-card, .issue-comment-composer { background: var(--desk-inset); border-color: var(--panel-outline); }
 .issue-comment-header, .issue-comment-footer { background: var(--panel-header); padding-block-end: 0.5rem; }
-.issue-comment-card, .issue-comment-composer { border-color: var(--panel-outline); }
 .issue-comment-composer { transition: outline-color 140ms ease; }
 .issue-comment-composer:focus-within { outline: 1px solid var(--ring); }
 
@@ -224,4 +186,12 @@ button.issue-label:hover { background: color-mix(in oklab, var(--issue-label-col
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --desk-rail: var(--background);
+    --desk-panel: var(--card);
+    --desk-inset: var(--secondary);
+  }
 }
