@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Archive, FolderGit2, LoaderCircle, Plus, RefreshCw, Search, Star } from 'lucide-react'
+import { FolderGit2, LoaderCircle, Plus, RefreshCw, Search, Star, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { errorMessage, getDefaultRepository, saveRepositories, type Account, type FullIssue, type GitHubClient, type Reporter, type Repository, type RepositorySelection } from '@/github'
+import './repository-picker.css'
 
 const roles = { admin: '管理员', maintain: '维护', push: '写入', triage: '分流', pull: '读取', unknown: '角色未知' }
 let repoCache: { accountId: number; time: number; items: Repository[] } | undefined
@@ -26,13 +27,13 @@ export function ChooseRepositories({ account, busy, onSaved, ...props }: DialogP
       <DialogTrigger asChild>
         <Button type="button" variant="outline" disabled={busy}><FolderGit2 />选择仓库</Button>
       </DialogTrigger>
-      {open && <RepositoryPicker {...props} account={account} saving={saving} onClose={() => setOpen(false)}
+      {open && <RepositoryPicker key={account.id} {...props} account={account} saving={saving} onClose={() => setOpen(false)}
         onSaved={repos => { onSaved(repos); setOpen(false) }} />}
     </Dialog>
   )
 }
 
-function RepositoryPicker({ client, account, repositories, defaultRepository, report, saving, onSaved, onClose }: Omit<DialogProps, 'busy'> & {
+function RepositoryPicker({ client, account, repositories, defaultRepository, preferredOwners, report, saving, onSaved, onClose }: Omit<DialogProps, 'busy'> & {
   saving: { current: boolean }; onSaved: (selection: RepositorySelection) => void; onClose: () => void
 }) {
   const cached = useRef(repoCache?.accountId === account.id && Date.now() - repoCache.time < 300000 ? repoCache : undefined).current
@@ -41,7 +42,15 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
   const generation = useRef(0)
   const loading = useRef(false)
   const search = useRef<HTMLInputElement>(null)
+  const ownerSearch = useRef<HTMLInputElement>(null)
+  const ownerButton = useRef<HTMLButtonElement>(null)
+  const results = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
+  const [ownersDraft, setOwnersDraft] = useState(() => new Set(preferredOwners))
+  const [showAllOwners, setShowAllOwners] = useState(false)
+  const [editingOwners, setEditingOwners] = useState(false)
+  const [ownerQuery, setOwnerQuery] = useState('')
+  const [view, setView] = useState<'catalog' | 'selected'>('catalog')
   const [selection, setSelection] = useState(() => ({
     draft: new Map(repositories.map(repo => [repo.name.toLowerCase(), repo])),
     defaultKey: defaultRepository.toLowerCase(),
@@ -50,6 +59,7 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
   const [found, setFound] = useState(cached?.items ?? [])
   const [status, setStatus] = useState<'loading' | 'done' | 'error'>(cached ? 'done' : 'loading')
   const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   async function list(refresh = false) {
@@ -94,19 +104,63 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
     // The dialog mounts with a fixed account and its initial cache snapshot.
   }, [])
 
-  const groups = useMemo(() => {
+  const catalog = useMemo(() => {
     const combined = new Map(repositories.map(repo => [repo.name.toLowerCase(), repo]))
     for (const repo of found) combined.set(repo.name.toLowerCase(), repo)
+    return [...combined.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [found, repositories])
+
+  const owners = useMemo(() => {
+    const entries = new Map([...ownersDraft].map(name => [name, name]))
+    for (const repo of catalog) entries.set(repo.owner.toLowerCase(), repo.owner)
+    return [...entries.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [catalog, ownersDraft])
+  const ownerFilterActive = ownersDraft.size > 0 && !showAllOwners
+  const ownerKeyword = ownerQuery.trim().toLowerCase()
+  const matchingOwners = owners.filter(([key]) => key.includes(ownerKeyword))
+  const orderedOwners = matchingOwners.sort(([a], [b]) => Number(ownersDraft.has(b)) - Number(ownersDraft.has(a)))
+
+  const groups = useMemo(() => {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const batches = new Map<string, Repository[]>()
-    for (const repo of [...combined.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!repo.name.toLowerCase().includes(query.trim().toLowerCase())) continue
+    for (const repo of catalog) {
+      if (ownerFilterActive && !ownersDraft.has(repo.owner.toLowerCase())) continue
+      if (!words.every(word => repo.name.toLowerCase().includes(word))) continue
       const title = (repo.organization ? '组织' : '个人') + ' · ' + repo.owner
       const batch = batches.get(title) ?? []
       batch.push(repo)
       batches.set(title, batch)
     }
     return [...batches.entries()]
-  }, [found, query, repositories])
+  }, [catalog, query, ownerFilterActive, ownersDraft])
+
+  const matchCount = groups.reduce((count, [, repos]) => count + repos.length, 0)
+  const chosen = [...draft.entries()]
+  const defaultName = draft.get(defaultKey)?.name
+  const filtered = Boolean(query.trim()) || ownerFilterActive
+
+  useEffect(() => { if (results.current) results.current.scrollTop = 0 }, [query, ownersDraft, showAllOwners])
+  useEffect(() => { if (editingOwners && view === 'catalog') ownerSearch.current?.focus() }, [editingOwners, view])
+
+  function toggleOwner(key: string, checked: boolean) {
+    setOwnersDraft(current => {
+      const next = new Set(current)
+      if (checked) next.add(key)
+      else next.delete(key)
+      return next
+    })
+    setShowAllOwners(false)
+  }
+
+  function openOwners() {
+    setOwnerQuery('')
+    setEditingOwners(true)
+  }
+
+  function closeOwners() {
+    setEditingOwners(false)
+    ownerButton.current?.focus()
+  }
 
   function toggle(repo: Repository, checked: boolean) {
     setSelection(current => {
@@ -123,14 +177,14 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
     if (saving.current) return
     saving.current = true
     setSubmitting(true)
-    setError('')
+    setSaveError('')
     try {
       const repos = [...draft].map(([key, value]) => observed.current.get(key) ?? value)
-      const next = { repositories: repos, defaultRepository: getDefaultRepository(repos, defaultKey) }
+      const next = { repositories: repos, defaultRepository: getDefaultRepository(repos, defaultKey), preferredOwners: [...ownersDraft] }
       await saveRepositories(client, account, next)
       onSaved(next)
     } catch (cause) {
-      if (!report(cause)) setError(errorMessage(cause))
+      if (!report(cause)) setSaveError(errorMessage(cause))
     } finally {
       saving.current = false
       setSubmitting(false)
@@ -138,64 +192,125 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
   }
 
   return (
-    <DialogContent className="flex h-[640px] max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-hidden sm:max-w-xl" showCloseButton={!submitting}
+    <DialogContent className="repo-picker" showCloseButton={!submitting}
+      onEscapeKeyDown={event => { if (editingOwners && view === 'catalog') { event.preventDefault(); closeOwners() } }}
       onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus() }}>
-      <DialogHeader className="shrink-0">
+      <DialogHeader className="repo-picker-heading">
         <DialogTitle>选择仓库</DialogTitle>
-        <DialogDescription>勾选要跟进的仓库，并指定工作台打开时显示的默认仓库。</DialogDescription>
+        <DialogDescription>勾选要跟进的仓库，在已选列表里管理默认仓库。</DialogDescription>
       </DialogHeader>
-      <form className="flex min-h-0 flex-1 flex-col gap-3" onSubmit={save}>
-        <div className="relative shrink-0">
-          <Search className="pointer-events-none absolute inset-s-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)}
-            aria-label="搜索仓库" placeholder="搜索 owner/repo" className="ps-9" />
+      <form className="repo-picker-form" onSubmit={save} data-view={view}>
+        <div className="repo-picker-switch" role="group" aria-label="仓库视图">
+          <Button type="button" size="sm" variant="ghost" aria-pressed={view === 'catalog'} onClick={() => setView('catalog')}>仓库列表</Button>
+          <Button type="button" size="sm" variant="ghost" aria-pressed={view === 'selected'} onClick={() => setView('selected')}>已选仓库 · {draft.size}</Button>
         </div>
-        <div className="flex h-8 shrink-0 items-center justify-between gap-2" role="status">
-          <span className="text-xs text-muted-foreground">{status === 'loading' ? '正在加载仓库 · ' : ''}已读取 {found.length} 个仓库</span>
-          {status !== 'loading' && <Button type="button" size="sm" variant="ghost" disabled={submitting}
-            onClick={() => void list(status === 'done')}><RefreshCw />{status === 'done' ? '刷新列表' : '继续加载'}</Button>}
-        </div>
-        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border" aria-busy={status === 'loading'}>
-          {groups.map(([group, repos]) => (
-            <fieldset key={group} className="m-2 rounded-md border border-transparent">
-              <legend className="px-2 text-xs font-medium text-muted-foreground">{group}</legend>
-              {repos.map(repo => {
-                const key = repo.name.toLowerCase()
-                const checked = draft.has(key)
-                const available = observed.current.has(key)
-                return (
-                  <div key={key} className="flex items-center gap-2 rounded-md px-2 hover:bg-accent/60">
-                    <Label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5">
-                      <Checkbox checked={checked} disabled={submitting || (!checked && (!repo.issues || !available))}
-                        onCheckedChange={value => toggle(repo, value === true)} aria-label={repo.name} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm" title={repo.name}>{repo.name}</span>
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          {roles[repo.role]} · {repo.private ? '私有' : '公开'}{repo.issues ? '' : ' · Issues 已关闭'}
-                          {!available && status === 'done' ? ' · 当前账号不可访问' : ''}
+        <div className="repo-picker-body">
+          <section className="repo-picker-catalog" aria-label="全部仓库">
+            <div className="repo-picker-filters">
+              <div className="repo-picker-search">
+                <Search aria-hidden="true" />
+                <Input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}
+                  aria-label="搜索仓库" placeholder="搜索仓库名或所有者" />
+              </div>
+              <Button ref={ownerButton} type="button" variant="outline" aria-expanded={editingOwners} aria-controls="repo-picker-owners"
+                aria-label="筛选仓库所有者" disabled={submitting} onClick={editingOwners ? closeOwners : openOwners}>
+                {ownerFilterActive ? '所有者 · ' + ownersDraft.size : '全部所有者'}
+              </Button>
+            </div>
+            <div className="repo-picker-status">
+              <span role="status">{status === 'loading' && '正在加载 · '}{filtered ? '匹配 ' + matchCount + ' / ' + catalog.length : '共 ' + catalog.length + ' 个仓库'}</span>
+              {query.trim() && <Button type="button" size="sm" variant="ghost" onClick={() => { setQuery(''); search.current?.focus() }}>清除搜索</Button>}
+              {ownersDraft.size > 0 && <Button type="button" size="sm" variant="ghost" disabled={submitting || editingOwners}
+                onClick={() => setShowAllOwners(current => !current)}>{showAllOwners ? '恢复常看' : '查看全部'}</Button>}
+              <Button type="button" size="sm" variant="ghost" disabled={submitting || status === 'loading'}
+                onClick={() => void list(status === 'done')}><RefreshCw className={status === 'loading' ? 'animate-spin' : undefined} />{status === 'error' ? '继续加载' : '刷新列表'}</Button>
+            </div>
+            <section id="repo-picker-owners" aria-label="常看所有者" className="repo-picker-owner-panel" hidden={!editingOwners}>
+              <div className="repo-picker-owner-heading">
+                <strong>常看所有者 · {ownersDraft.size}</strong>
+                <Button type="button" size="sm" variant="ghost" onClick={closeOwners}>返回仓库</Button>
+              </div>
+              <Input ref={ownerSearch} type="search" value={ownerQuery} onChange={event => setOwnerQuery(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}
+                aria-label="搜索所有者" placeholder="搜索个人账号或组织" />
+              <div className="repo-picker-owner-list workbench-scroll">
+                {orderedOwners.map(([key, name]) => <Label key={key} className="repo-picker-row" data-checked={ownersDraft.has(key)}>
+                  <Checkbox aria-label={name} checked={ownersDraft.has(key)} disabled={submitting}
+                    onCheckedChange={checked => toggleOwner(key, checked === true)} />
+                  <span className="repo-picker-name">{name}</span>
+                </Label>)}
+                {!matchingOwners.length && <p className="repo-picker-owner-label">{status === 'loading' ? '正在加载所有者…' : '没有匹配的所有者'}</p>}
+              </div>
+              <div className="repo-picker-owner-footer">
+                <span>保存选择后，下次默认使用。未勾选时显示全部。</span>
+                {ownersDraft.size > 0 && <Button type="button" size="sm" variant="ghost" disabled={submitting}
+                  onClick={() => { setOwnersDraft(new Set()); setShowAllOwners(false) }}>清空常看</Button>}
+              </div>
+            </section>
+            <div ref={results} className="repo-picker-results workbench-scroll" hidden={editingOwners} aria-busy={status === 'loading'}>
+              {error && <Alert variant="destructive" className="repo-picker-error"><AlertDescription>{error}</AlertDescription></Alert>}
+              {groups.map(([group, repos]) => (
+                <section key={group} className="repo-picker-group" aria-label={group}>
+                  <h3>{group}</h3>
+                  {repos.map(repo => {
+                    const key = repo.name.toLowerCase()
+                    const checked = draft.has(key)
+                    const available = observed.current.has(key)
+                    return (
+                      <Label key={key} className="repo-picker-row" data-checked={checked}>
+                        <Checkbox checked={checked} disabled={submitting || (!checked && (!repo.issues || !available))}
+                          onCheckedChange={value => toggle(repo, value === true)} aria-label={repo.name} />
+                        <span className="repo-picker-repository">
+                          <span className="repo-picker-name" title={repo.name}>{repo.name}</span>
+                          <span className="repo-picker-meta">
+                            {roles[repo.role]} · {repo.private ? '私有' : '公开'}{repo.archived ? ' · 归档（只读）' : ''}{!repo.issues ? ' · Issues 已关闭' : ''}
+                            {!available && status === 'done' ? ' · 当前账号不可访问' : ''}
+                          </span>
                         </span>
-                      </span>
-                      {repo.archived && <Badge variant="outline" className="shrink-0"><Archive />只读</Badge>}
-                    </Label>
-                    {checked && <Button type="button" size="xs" variant={defaultKey === key ? 'secondary' : 'ghost'} className="shrink-0"
-                      disabled={submitting} aria-pressed={defaultKey === key} aria-label={'设为默认仓库 ' + repo.name}
-                      onClick={() => setSelection(current => current.defaultKey === key ? current : { ...current, defaultKey: key })}>
-                      {defaultKey === key ? <><Star />默认</> : '设为默认'}
-                    </Button>}
-                  </div>
-                )
-              })}
-            </fieldset>
-          ))}
-          {!groups.length && (status === 'loading'
-            ? <div className="space-y-3 p-3"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
-            : <Empty className="p-5"><EmptyHeader><EmptyMedia variant="icon"><FolderGit2 /></EmptyMedia>
-              <EmptyTitle>没有匹配的仓库</EmptyTitle><EmptyDescription>可以换一个关键词或刷新列表。</EmptyDescription></EmptyHeader></Empty>)}
+                      </Label>
+                    )
+                  })}
+                </section>
+              ))}
+              {!groups.length && (status === 'loading' && !filtered
+                ? <div className="space-y-2 p-3"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
+                : <Empty className="p-4"><EmptyHeader><EmptyMedia variant="icon"><FolderGit2 /></EmptyMedia>
+                  <EmptyTitle>{status === 'loading' ? '已加载的仓库中暂无匹配' : '没有匹配的仓库'}</EmptyTitle>
+                  <EmptyDescription>{filtered ? '换个关键词，或查看全部所有者。' : '刷新列表后再试。'}</EmptyDescription></EmptyHeader></Empty>)}
+            </div>
+          </section>
+          <section className="repo-picker-selected" aria-labelledby="repo-picker-selected-title">
+            <h3 id="repo-picker-selected-title">已选仓库 <Badge variant="secondary">{draft.size}</Badge></h3>
+            <div className="repo-picker-selected-list workbench-scroll">
+              {!chosen.length && <p className="repo-picker-selected-empty">勾选的仓库会显示在这里。第一个选中的仓库自动设为默认。</p>}
+              {chosen.length > 0 && <ul>
+                {chosen.map(([key, repo]) => {
+                  const isDefault = defaultKey === key
+                  const unavailable = status === 'done' && !observed.current.has(key)
+                  return <li key={key} className="repo-picker-chosen" data-default={isDefault}>
+                    <span className="repo-picker-name" title={repo.name}>{repo.name}</span>
+                    <Button type="button" size="icon-xs" variant="ghost" className="repo-picker-remove" disabled={submitting}
+                      aria-label={'移除 ' + repo.name} title="移除" onClick={() => toggle(repo, false)}><X /></Button>
+                    <div className="repo-picker-chosen-detail">
+                      {isDefault ? <Badge variant="secondary"><Star />默认</Badge>
+                        : <Button type="button" size="xs" variant="ghost" disabled={submitting} aria-label={'设为默认仓库 ' + repo.name}
+                          onClick={() => setSelection(current => ({ ...current, defaultKey: key }))}><Star />设为默认</Button>}
+                      {unavailable && <span className="repo-picker-meta">不可访问</span>}
+                    </div>
+                  </li>
+                })}
+              </ul>}
+            </div>
+          </section>
         </div>
-        <DialogFooter className="flex shrink-0 flex-row flex-wrap items-center gap-2 sm:justify-between">
-          <Badge variant="secondary" role="status">已选 {draft.size} 个仓库</Badge>
-          <div className="ms-auto flex gap-2">
+        {saveError && <Alert variant="destructive" className="repo-picker-error"><AlertDescription>{saveError}</AlertDescription></Alert>}
+        <DialogFooter className="repo-picker-footer">
+          <div className="repo-picker-summary" role="status">
+            <strong>已选 {draft.size} 个仓库</strong>
+            {defaultName && <span title={defaultName}>默认 · {defaultName}</span>}
+          </div>
+          <div className="repo-picker-actions">
             <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>取消</Button>
             <Button type="submit" disabled={submitting}>{submitting && <LoaderCircle className="animate-spin" />}保存选择</Button>
           </div>
@@ -205,7 +320,7 @@ function RepositoryPicker({ client, account, repositories, defaultRepository, re
   )
 }
 
-export function CreateIssue({ client, account, repositories, defaultRepository, busy, report, onCreated, startWrite, finishWrite }: DialogProps & {
+export function CreateIssue({ client, account, repositories, defaultRepository, busy, report, onCreated, startWrite, finishWrite }: Omit<DialogProps, 'preferredOwners'> & {
   onCreated: (repo: string, issue: FullIssue) => void; startWrite: () => boolean; finishWrite: () => void
 }) {
   const eligible = repositories.filter(repo => repo.issues && !repo.archived).sort((a, b) => a.name.localeCompare(b.name))

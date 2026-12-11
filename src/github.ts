@@ -194,7 +194,7 @@ export function createGitHubClient(onQuota: (snapshot: Quota | null) => void) {
 export type GitHubClient = ReturnType<typeof createGitHubClient>
 export type Reporter = (error: unknown) => boolean
 
-export type RepositorySelection = { repositories: Repository[]; defaultRepository: string }
+export type RepositorySelection = { repositories: Repository[]; defaultRepository: string; preferredOwners: string[] }
 type Settings = { accounts?: Record<string, Partial<RepositorySelection>> }
 
 export function getDefaultRepository(repositories: Repository[], preferred?: string) {
@@ -212,7 +212,15 @@ export async function readRepositories(account: Account) {
   const saved = (await readSettings()).accounts?.[String(account.id)]
   const repositories = Array.isArray(saved?.repositories)
     ? saved.repositories.filter(repo => typeof repo?.name === 'string' && repoPattern.test(repo.name)) : []
-  return { repositories, defaultRepository: getDefaultRepository(repositories, saved?.defaultRepository) }
+  const preferredOwners = new Set<string>()
+  if (Array.isArray(saved?.preferredOwners)) {
+    for (const value of saved.preferredOwners) {
+      if (typeof value !== 'string') continue
+      const name = value.trim().toLowerCase()
+      if (name) preferredOwners.add(name)
+    }
+  }
+  return { repositories, defaultRepository: getDefaultRepository(repositories, saved?.defaultRepository), preferredOwners: [...preferredOwners] }
 }
 
 export async function saveRepositories(client: GitHubClient, account: Account, selection: RepositorySelection) {

@@ -1,6 +1,6 @@
 {
   "name": "folio-desk",
-  "version": "0.5.1",
+  "version": "0.5.7",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
     "@zip.js/zip.js": "^2.25.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

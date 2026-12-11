@@ -15,7 +15,7 @@ Use the sidebar button to collapse or expand the navigation. Drag its right edge
 ## GitHub Issues
 
 1. Install GitHub CLI and run `gh auth login --hostname github.com` if you are signed out. Restart Cindy if you installed `gh` while Cindy was running.
-2. Open **Issues**, choose **选择仓库** (Choose repositories), choose the repositories to follow, and mark one as default with **设为默认**. The Issues view opens on that repository.
+2. Open **Issues** and choose **选择仓库** (Choose repositories). Search for a repository or select multiple owners to follow. Save to make the owner filter the default for your GitHub account. **查看全部** (Show all) temporarily shows every owner. Review, remove, or set a default repository in **已选仓库** (Selected repositories).
 3. Filter by repository, state, or label. Searches by title and issue number cover loaded items. Use **加载更多 Issues** to fetch the next page. The list and details sit side by side in wide windows.
 4. Open an issue to read its body and comments in Markdown, post a comment, edit labels and assignees, or close and reopen it. Use **新建 Issue** to create an issue.
 5. Choose **交给 Cindy** (Hand off to Cindy) and confirm to dispatch a read-only analysis task. Select **复制分析草稿** (Copy analysis draft) to copy the link and prompt into a conversation for manual editing and sending. If clipboard access is unavailable, copy from the dialog.
@@ -24,7 +24,7 @@ Your repository selection and default are stored in Cindy per GitHub user ID on 
 
 ## EPUB reader
 
-Open **Bookshelf** and choose **Import EPUB**, or drop a file onto the shelf. Jump to a chapter from **Contents** or adjust the font size in the footer. The reader follows Cindy’s light and dark themes. Choose **Continue reading** from the Overview or Bookshelf to pick up at your saved position. Press Esc to close the contents, then press it again to return to the bookshelf.
+Open **Bookshelf** and choose **Import EPUB**, or drop a file onto the shelf. Jump to a chapter from **Contents** or adjust the font size in the footer. Use **Reading font** in the toolbar to switch between the system default, serif, and Kai-style fonts. Your choice is saved on this device. The reader follows Cindy’s light and dark themes. Choose **Continue reading** from the Overview or Bookshelf to pick up at your saved position. Press Esc to close the contents, then press it again to return to the bookshelf.
 
 Reading works without a GitHub login. Books and progress stay in the plugin’s local data on this device. Removing a book from the bookshelf deletes only the plugin’s copy. The reader supports reflowable, DRM-free EPUBs up to 50 MiB, with consistent typography, common image formats, and internal links.
 

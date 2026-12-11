@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useWorkspaceLocale } from '@/locale'
 import { useCindyTheme } from '@/theme'
-import '@fontsource-variable/geist'
 import './index.css'
 import './workspace.css'
 

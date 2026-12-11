@@ -110,34 +110,36 @@ export function WorkspaceFrame({ english, view, onNavigate, children }: {
   return <div className="desk-shell" style={{ '--desk-sidebar-width': width + 'px' } as CSSProperties}
     data-sidebar-collapsed={collapsed} data-resizing={previewWidth !== null}>
     <header className="desk-sidebar" id="desk-sidebar">
-      <div className="desk-sidebar-top">
-        <div className="desk-brand">
-          <span className="folio-mark" aria-hidden="true" />
-          <span className="desk-wordmark">{english ? 'Folio Desk' : '页间'}{!english && <small lang="en">Folio Desk</small>}</span>
-        </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" className="desk-sidebar-toggle" onClick={toggleSidebar}
-              aria-label={toggleLabel} aria-expanded={!sidebar.collapsed} aria-controls="desk-sidebar">
-              {sidebar.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={6}>{toggleLabel}</TooltipContent>
-        </Tooltip>
-      </div>
-      <nav className="desk-nav" aria-label={english ? 'Workspace navigation' : '工作台导航'}>
-        {navigation.map(({ id, label, icon: Icon }) => {
-          const name = label[english ? 1 : 0]
-          return <Tooltip key={id}>
+      <div className="desk-sidebar-group desk-surface">
+        <div className="desk-sidebar-top">
+          <div className="desk-brand">
+            <span className="folio-mark" aria-hidden="true" />
+            <span className="desk-wordmark">{english ? 'Folio Desk' : '页间'}{!english && <small lang="en">Folio Desk</small>}</span>
+          </div>
+          <Tooltip>
             <TooltipTrigger asChild>
-              <button type="button" aria-current={view === id ? 'page' : undefined} aria-label={name} onClick={() => onNavigate(id)}>
-                <Icon aria-hidden="true" /><span className="desk-nav-label">{name}</span>
-              </button>
+              <Button type="button" variant="ghost" size="icon-sm" className="desk-sidebar-toggle" onClick={toggleSidebar}
+                aria-label={toggleLabel} aria-expanded={!sidebar.collapsed} aria-controls="desk-sidebar">
+                {sidebar.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              </Button>
             </TooltipTrigger>
-            {collapsed && <TooltipContent className="desk-nav-tooltip" side="right" sideOffset={8}>{name}</TooltipContent>}
+            <TooltipContent side="right" sideOffset={6}>{toggleLabel}</TooltipContent>
           </Tooltip>
-        })}
-      </nav>
+        </div>
+        <nav className="desk-nav" aria-label={english ? 'Workspace navigation' : '工作台导航'}>
+          {navigation.map(({ id, label, icon: Icon }) => {
+            const name = label[english ? 1 : 0]
+            return <Tooltip key={id}>
+              <TooltipTrigger asChild>
+                <button type="button" aria-current={view === id ? 'page' : undefined} aria-label={name} onClick={() => onNavigate(id)}>
+                  <Icon aria-hidden="true" /><span className="desk-nav-label">{name}</span>
+                </button>
+              </TooltipTrigger>
+              {collapsed && <TooltipContent className="desk-nav-tooltip" side="right" sideOffset={8}>{name}</TooltipContent>}
+            </Tooltip>
+          })}
+        </nav>
+      </div>
       <div className="desk-resizer" role="separator" tabIndex={0} aria-orientation="vertical" aria-controls="desk-sidebar"
         aria-label={english ? 'Sidebar width' : '侧栏宽度'} aria-valuemin={collapsedWidth} aria-valuemax={widestWidth} aria-valuenow={width}
         aria-valuetext={collapsed ? (english ? 'Collapsed' : '已收起') : width + (english ? ' pixels' : ' 像素')}

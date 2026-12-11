@@ -62,7 +62,7 @@ function QuotaBar({ quota, busy, canRefresh, onRefresh }: { quota: Quota | null;
 
 export function IssueWorkbench({ visible }: { visible: boolean }) {
   const [account, setAccount] = useState<Account | null>(null)
-  const [{ repositories, defaultRepository }, setRepositorySelection] = useState<RepositorySelection>({ repositories: [], defaultRepository: '' })
+  const [{ repositories, defaultRepository, preferredOwners }, setRepositorySelection] = useState<RepositorySelection>({ repositories: [], defaultRepository: '', preferredOwners: [] })
   const [quota, setQuota] = useState<Quota | null>(null)
   const [client] = useState(() => createGitHubClient(setQuota))
   const [checking, setChecking] = useState(true)
@@ -97,7 +97,7 @@ export function IssueWorkbench({ visible }: { visible: boolean }) {
     setError('')
     setAccount(null)
     setLabelMenuOpen(false)
-    setRepositorySelection({ repositories: [], defaultRepository: '' })
+    setRepositorySelection({ repositories: [], defaultRepository: '', preferredOwners: [] })
     setSelection(null)
     try {
       const active = await client.request('account', {})
@@ -216,7 +216,7 @@ export function IssueWorkbench({ visible }: { visible: boolean }) {
 
   return (
       <section className="workbench desk-page" lang="zh-CN" aria-labelledby="issues-heading" hidden={!visible}>
-        <header className="desk-page-header workbench-header">
+        <header className="desk-page-header workbench-header desk-surface">
           <div className="min-w-0">
             <h1 id="issues-heading" ref={pageHeading} tabIndex={-1} className="desk-title">GitHub Issues</h1>
             <p className="workbench-account">
@@ -229,7 +229,8 @@ export function IssueWorkbench({ visible }: { visible: boolean }) {
               <RefreshCw className={checking ? 'animate-spin' : undefined} />重新检测
             </Button>
             {account && <>
-              <ChooseRepositories client={client} account={account} repositories={repositories} defaultRepository={defaultRepository} busy={writing} report={report} onSaved={saveRepositories} />
+              <ChooseRepositories client={client} account={account} repositories={repositories} defaultRepository={defaultRepository}
+                preferredOwners={preferredOwners} busy={writing} report={report} onSaved={saveRepositories} />
               <CreateIssue client={client} account={account} repositories={repositories} defaultRepository={defaultRepository} busy={writing} report={report}
                 startWrite={startWrite} finishWrite={finishWrite} onCreated={(repo, issue) => {
                   feed.update(repo, issue)

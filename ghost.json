@@ -4,8 +4,8 @@
   "id": "cindy-github-issues",
   "name": "Folio Desk",
   "description": "A Cindy workspace for GitHub Issues and an offline EPUB bookshelf.",
-  "version": "0.5.1",
-  "releaseNotes": "插件更名为「页间 · Folio Desk」，在概览、Issues 和离线 EPUB 书架之间切换，并从上次位置续读。界面采用石墨灰、蓝灰和半透明面板，适配 Cindy 的深浅主题与壁纸。左侧栏支持收起、展开、拖拽调宽和双击恢复默认，并记住布局。Issues 列表和详情随可用宽度调整。GitHub 仓库已改名为 cindy-folio-desk。已有本地安装可下载新版安装包，导入并更新原实例，之后从新地址检查更新。",
+  "version": "0.5.7",
+  "releaseNotes": "仓库选择器支持搜索并多选常看所有者。保存后按 GitHub 账号记住默认筛选范围，可以临时查看全部所有者的仓库。",
   "entry": "main.js",
   "launch": "on-demand",
   "mainView": {

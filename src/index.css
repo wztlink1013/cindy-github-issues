@@ -9,40 +9,37 @@
 :root {
   color-scheme: light dark;
   --radius: 0.55rem;
-  --background: light-dark(#f3f4f6, #18191d);
-  --foreground: light-dark(#222632, #f2f3f7);
-  --card: light-dark(#fbfcfe, #23252d);
+  /* Cindy sets these semantic colors on the main view and settings page. */
+  --background: var(--panel-bg, var(--surface, light-dark(#f5f5f4, #191919)));
+  --foreground: var(--text-primary, light-dark(#242424, #f2f2f2));
+  --card: var(--surface-elevated, light-dark(#ffffff, #262626));
   --popover: var(--card);
-  --primary: light-dark(#354d77, #d0dcf4);
-  --primary-foreground: light-dark(#ffffff, #202a3d);
-  --secondary: light-dark(#edf0f5, #313540);
+  --primary: var(--accent-cta-bg, light-dark(#262626, #f2f2f2));
+  --primary-foreground: var(--accent-pure-cta-fg, light-dark(#ffffff, #171717));
+  --secondary: var(--surface-chip, light-dark(#ececeb, #343434));
   --muted: var(--secondary);
-  --muted-foreground: light-dark(#4b5567, #c2c9d6);
-  --accent: light-dark(#e6ecf7, #363f53);
+  --muted-foreground: var(--text-secondary, light-dark(#555555, #bcbcbc));
+  --accent: color-mix(in srgb, var(--accent-soft, var(--primary)) 12%, var(--card));
   --destructive: light-dark(#a22835, #ffb4bf);
   --destructive-foreground: light-dark(#ffffff, #38131d);
-  --border: light-dark(#cfd5df, #4c5362);
+  --border: var(--border-default, light-dark(#d7d7d4, #494949));
   --input: var(--border);
-  --ring: light-dark(#476498, #a9bce7);
-  --open-status: light-dark(#34558d, #b3c8f4);
+  --ring: var(--focus-ring, var(--primary));
+  --open-status: var(--status-success, light-dark(#216247, #9bdcb8));
   --closed-status: light-dark(#6a5283, #d5bdf1);
   --warning: light-dark(#765219, #f2ca82);
-  --panel-header: color-mix(in srgb, var(--secondary) 65%, transparent);
-  --panel-outline: color-mix(in srgb, var(--border) 72%, transparent);
-  --row-active: color-mix(in srgb, var(--primary) 13%, transparent);
-  --row-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-  --desk-rail: light-dark(rgb(244 246 251 / 80%), rgb(28 30 37 / 76%));
-  --desk-panel: light-dark(rgb(251 252 255 / 85%), rgb(30 32 40 / 81%));
-  --desk-inset: light-dark(rgb(247 249 253 / 60%), rgb(37 40 49 / 59%));
-  --desk-paper: light-dark(#f2f1f3, #2c2b31);
-  --desk-paper-ink: light-dark(#494452, #e1dce8);
-  --desk-brand: light-dark(#3e4b65, #3d4962);
-  --desk-brand-ink: #f7f9ff;
-  --desk-display: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  --panel-header: transparent;
+  --panel-outline: color-mix(in srgb, var(--foreground) 25%, transparent);
+  --row-active: color-mix(in srgb, var(--accent-soft, var(--primary)) 14%, transparent);
+  --desk-panel: transparent;
+  --desk-inset: transparent;
+  --desk-surface: transparent;
+  --desk-line: color-mix(in srgb, var(--foreground) 15%, transparent);
+  --desk-hover: color-mix(in srgb, var(--accent-soft, var(--primary)) 8%, transparent);
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --font-sans: system-ui, 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -71,12 +68,13 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply m-0 bg-background font-sans text-foreground antialiased; }
+  body { @apply m-0 bg-background font-sans text-foreground; }
   button:not(:disabled):not([aria-disabled='true']) { cursor: pointer; }
 }
 
-.workbench-panel { background-color: var(--desk-panel); border-color: var(--panel-outline); box-shadow: var(--row-shadow); }
-.workbench-panel-header { background: var(--panel-header); padding-block-end: 0.875rem; }
+.workbench-panel { background-color: var(--desk-surface); border-color: var(--desk-line); border-radius: 0.95rem; box-shadow: none; }
+.workbench-panel-header { background: var(--panel-header); border-color: var(--desk-line); padding-block-end: 0.875rem; }
+.workbench-panel-header :is(input, [data-slot='select-trigger']):not(:hover):not(:focus-visible) { background: var(--desk-surface); box-shadow: none; }
 .workbench-list-footer { padding-block: 0.625rem; background: var(--panel-header); }
 .workbench-scroll { scrollbar-width: thin; scrollbar-color: var(--panel-outline) transparent; }
 
@@ -110,7 +108,7 @@
   border-radius: 0;
   transition: background-color 140ms ease;
 }
-.issue-list > li + li { border-top: 1px solid var(--panel-outline); }
+.issue-list > li + li { border-top: 1px solid var(--desk-line); }
 .workbench-list-body { padding: 0; }
 .workbench-list-body > [role='alert'] { margin: 0.75rem; }
 .issue-row:hover:not([aria-disabled='true']) {
@@ -190,8 +188,9 @@ button.issue-label:hover { background: color-mix(in oklab, var(--issue-label-col
 
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --desk-rail: var(--background);
+    --desk-surface: var(--card);
     --desk-panel: var(--card);
     --desk-inset: var(--secondary);
+    --panel-header: var(--secondary);
   }
 }
